@@ -1,0 +1,1892 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Reminder</title>
+  <!-- PWA / スマホのホーム画面追加用メタタグ -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta id="meta-apple-status-bar" name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Reminder" />
+  <meta id="meta-theme-color" name="theme-color" content="#F4F5F6" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180" />
+  <link id="favicon-link" rel="icon" type="image/png" />
+  <link id="pwa-manifest-link" rel="manifest" />
+  <!-- Google Fonts: Plus Jakarta Sans & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    // 初期描画時のチラつき防止用ダークモード即座適用
+    try {
+      if (localStorage.getItem('simple_reminder_dark_mode_v1') === '1') {
+        document.documentElement.classList.add('dark');
+      }
+    } catch (_) {}
+
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            mint: {
+              50: '#ECFDF5',
+              100: '#D1FAE5',
+              400: '#34D399',
+              500: '#27D166',
+              600: '#1EB958',
+              950: '#052E16',
+            },
+            surface: '#F4F5F6',
+          },
+          boxShadow: {
+            'blue-glow': '0 10px 24px -5px rgba(17, 24, 39, 0.16)',
+            'mint-glow': '0 10px 24px -4px rgba(39, 209, 102, 0.34)',
+          }
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    html {
+      font-size: 18px;
+    }
+    html, body {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    @keyframes viewEnter {
+      0% { opacity: 0; transform: translateY(10px) scale(0.99); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-view-enter {
+      animation: viewEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes staggerFadeUp {
+      0% { opacity: 0; transform: translateY(10px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .animate-stagger-item {
+      opacity: 0;
+      animation: staggerFadeUp 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92); }
+      70% { transform: scale(1.02); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .animate-pop-in {
+      animation: popIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+
+    @keyframes checkBounce {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.22); }
+      100% { transform: scale(1); }
+    }
+    .animate-check-bounce {
+      animation: checkBounce 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .tap-spring {
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+    .tap-spring:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .nav-dot {
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+      transform: scale(0);
+      opacity: 0;
+    }
+    .footer-nav-btn.is-active .nav-dot {
+      transform: scale(1);
+      opacity: 1;
+    }
+    .footer-nav-btn svg {
+      transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .footer-nav-btn.is-active svg {
+      transform: translateY(-2px) scale(1.06);
+    }
+    .footer-nav-btn:active svg {
+      transform: scale(0.88);
+    }
+
+    .liquid-glass-pill {
+      background: rgba(255, 255, 255, 0.74);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow:
+        0 10px 28px -6px rgba(15, 23, 42, 0.14),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+        inset 0 -1px 2px rgba(15, 23, 42, 0.05);
+    }
+    .dark .liquid-glass-pill {
+      background: rgba(30, 41, 59, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow:
+        0 12px 30px -6px rgba(0, 0, 0, 0.45),
+        inset 0 1px 1px rgba(255, 255, 255, 0.12),
+        inset 0 -1px 2px rgba(0, 0, 0, 0.25);
+    }
+
+    .bottom-sheet-backdrop {
+      transition: opacity 0.24s ease;
+    }
+    .bottom-sheet-panel {
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* スワイプ削除用スタイル */
+    .swipe-item-wrapper {
+      position: relative;
+      overflow: hidden;
+      border-radius: 1rem;
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .swipe-item-bg {
+      position: absolute;
+      inset: 0;
+      border-radius: 1rem;
+      background-color: #f43f5e;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 1.25rem;
+      color: #ffffff;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      pointer-events: none;
+    }
+    .swipe-item-front {
+      position: relative;
+      z-index: 1;
+      border-radius: 1rem;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, color 0.18s ease, opacity 0.2s ease;
+      will-change: transform;
+    }
+    .swipe-item-front.is-swiping {
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .swipe-item-front.is-delete-ready {
+      background-color: #f43f5e !important;
+      color: #ffffff !important;
+    }
+    .swipe-item-front.is-delete-ready .item-text-btn,
+    .swipe-item-front.is-delete-ready .list-name-label,
+    .swipe-item-front.is-delete-ready .list-count-label {
+      color: #ffffff !important;
+    }
+    .swipe-item-front.is-delete-ready .btn-toggle-check {
+      border-color: rgba(255, 255, 255, 0.85) !important;
+      background-color: rgba(255, 255, 255, 0.18) !important;
+      color: #ffffff !important;
+    }
+  </style>
+</head>
+<body class="bg-[#E9ECEF] dark:bg-black text-slate-900 dark:text-slate-100 font-sans antialiased h-[100dvh] overflow-hidden flex items-center justify-center sm:p-4 selection:bg-mint-100 selection:text-slate-900 transition-colors duration-200">
+
+  <!-- アプリコンテナ -->
+  <main class="w-full max-w-[420px] bg-[#F4F5F6] dark:bg-[#060912] sm:rounded-[38px] sm:border-[6px] sm:border-white dark:sm:border-slate-800 sm:shadow-[0_24px_60px_-15px_rgba(15,23,42,0.12)] dark:sm:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)] h-[100dvh] sm:h-[780px] flex flex-col overflow-hidden relative transition-colors duration-200">
+
+    <!-- 新バージョン通知トースト（ホーム画面PWA強制更新用） -->
+    <div id="app-update-banner" class="hidden absolute top-3 left-4 right-4 z-50 px-3.5 py-2.5 rounded-2xl bg-slate-950/95 dark:bg-slate-800/95 backdrop-blur-md text-white shadow-blue-glow flex items-center justify-between gap-2 animate-pop-in">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2 h-2 rounded-full bg-mint-500 shrink-0 animate-pulse"></span>
+        <span class="text-xs font-extrabold truncate">新しいバージョンがあります</span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-banner-force-update" type="button" class="tap-spring px-3 py-1 rounded-full bg-mint-500 hover:bg-mint-600 text-white text-[11px] font-extrabold">
+          更新する
+        </button>
+        <button id="btn-banner-dismiss-update" type="button" aria-label="閉じる" class="tap-spring w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- 隠しファイル入力（手書きメモ写真選択・カメラ撮影用） -->
+    <input id="memo-image-input" type="file" accept="image/*" class="hidden" />
+
+    <!-- 1. 初期画面：リマインダーのリスト一覧 (Lists Hub View) -->
+    <section id="view-lists" class="flex-1 min-h-0 flex flex-col p-6 sm:p-7 pb-[calc(7.5rem+var(--safe-bottom))] space-y-4 overflow-hidden">
+      <!-- ヘッダー -->
+      <div class="flex items-center justify-between pt-1 shrink-0">
+        <h1 class="text-xl font-extrabold tracking-tight text-slate-950 dark:text-white">Reminder</h1>
+      </div>
+
+      <!-- 通知トースト -->
+      <div id="lists-notice" class="hidden px-3.5 py-2.5 rounded-2xl text-xs font-bold shrink-0 animate-pop-in"></div>
+
+      <!-- 手書きメモ読み取り中のインジケーター -->
+      <div id="lists-loading-card" class="hidden p-4 rounded-3xl bg-white dark:bg-slate-900 shadow-[0_2px_12px_rgba(15,23,42,0.04)] flex items-center justify-center gap-2.5 shrink-0 animate-pop-in">
+        <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-mint-600 shrink-0"></i>
+        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">手書きメモから項目を読み取っています...</span>
+      </div>
+
+      <!-- リスト一覧コンテナ -->
+      <div id="lists-container" class="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-0.5 pb-12"></div>
+    </section>
+
+    <!-- 2. リスト詳細画面：中身ページ (List Detail View) -->
+    <section id="view-detail" class="hidden flex-1 min-h-0 flex flex-col p-6 sm:p-7 pb-[calc(7.5rem+var(--safe-bottom))] space-y-4 overflow-hidden">
+      <!-- ヘッダー -->
+      <div class="flex items-center justify-between gap-2 pt-1 shrink-0">
+        <button
+          id="btn-back-to-lists"
+          type="button"
+          aria-label="リスト一覧へ戻る"
+          class="tap-spring w-9 h-9 rounded-2xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 shadow-2xs flex items-center justify-center shrink-0"
+        >
+          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        </button>
+
+        <!-- リストタイトル表示＆インライン編集 -->
+        <div id="detail-title-display" class="flex items-center justify-center gap-2 min-w-0 flex-1">
+          <span id="detail-list-badge" class="w-1.5 h-5 rounded-full bg-slate-950 dark:bg-slate-200 shrink-0 transition-colors"></span>
+          <h2
+            id="detail-list-title"
+            role="button"
+            tabindex="0"
+            title="タップしてリスト名を変更"
+            class="text-lg font-extrabold tracking-tight text-slate-950 dark:text-white truncate cursor-pointer px-2 py-0.5 rounded-xl hover:bg-slate-200/60 dark:hover:bg-slate-800/80 transition-colors"
+          >買い物</h2>
+          <input
+            id="input-inline-list-title"
+            type="text"
+            autocomplete="off"
+            aria-label="リスト名を編集"
+            class="hidden min-w-0 flex-1 max-w-[220px] px-2.5 py-0.5 rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-950 dark:border-mint-500 text-lg font-extrabold tracking-tight text-slate-950 dark:text-white text-center focus:outline-none"
+          />
+        </div>
+
+        <div class="w-9 shrink-0"></div>
+      </div>
+
+      <!-- 通知トースト -->
+      <div id="detail-notice" class="hidden px-3.5 py-2.5 rounded-2xl text-xs font-bold shrink-0 animate-pop-in"></div>
+
+      <!-- 手書きメモ読み取り中のインジケーター -->
+      <div id="detail-loading-card" class="hidden p-4 rounded-3xl bg-white dark:bg-slate-900 shadow-[0_2px_12px_rgba(15,23,42,0.04)] flex items-center justify-center gap-2.5 shrink-0 animate-pop-in">
+        <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-mint-600 shrink-0"></i>
+        <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">手書きメモから項目を読み取っています...</span>
+      </div>
+
+      <!-- スクロール領域（リマインダー項目 ＋ 空いているタップ追加スペース） -->
+      <div id="detail-scroll-area" class="flex-1 min-h-0 overflow-y-auto flex flex-col px-1 -mx-1 pb-12">
+        <!-- リマインダー一覧 -->
+        <div id="reminder-list-container" class="space-y-2.5 shrink-0"></div>
+
+        <!-- インライン新規入力行（空白タップ時にここに出現） -->
+        <div id="inline-add-row" class="hidden mt-2.5 p-3 rounded-2xl bg-white dark:bg-slate-900 border-2 border-slate-950 dark:border-mint-500 shadow-[0_6px_20px_rgba(15,23,42,0.08)] flex items-center gap-3 shrink-0 animate-pop-in">
+          <span class="w-6 h-6 rounded-full border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 shrink-0"></span>
+          <input
+            id="input-inline-reminder"
+            type="text"
+            autocomplete="off"
+            placeholder="新しいリマインダー..."
+            class="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none"
+          />
+        </div>
+
+        <!-- 画面の開いている場所（タップでインライン入力開始） -->
+        <div
+          id="empty-space-tap-zone"
+          role="button"
+          tabindex="0"
+          aria-label="タップして新しいリマインダーを追加"
+          class="flex-1 min-h-[160px] w-full cursor-text flex flex-col items-center justify-center pt-6 pb-8 select-none"
+        >
+          <i data-lucide="plus" class="w-6 h-6 text-slate-300 dark:text-slate-700 stroke-[2] pointer-events-none"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 設定画面 (Settings View) -->
+    <section id="view-settings" class="hidden flex-1 min-h-0 flex flex-col p-6 sm:p-7 pb-[calc(7.5rem+var(--safe-bottom))] space-y-4 overflow-y-auto">
+      <div class="flex items-center justify-between pt-1">
+        <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">設定</h2>
+        <span id="apikey-status-badge" class="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold shadow-2xs">自動</span>
+      </div>
+
+      <div id="settings-notice" class="hidden px-3.5 py-2.5 rounded-2xl text-xs font-bold animate-pop-in"></div>
+
+      <!-- ダークモード切り替えカード -->
+      <div class="p-5 rounded-3xl bg-white dark:bg-slate-900 shadow-[0_2px_12px_rgba(15,23,42,0.03)] flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-2xl bg-surface dark:bg-slate-800 text-slate-800 dark:text-slate-200 flex items-center justify-center shrink-0">
+            <i data-lucide="moon" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <span class="block text-sm font-extrabold text-slate-900 dark:text-white">ダークモード</span>
+            <span id="darkmode-status-text" class="block text-[11px] font-medium text-slate-400 dark:text-slate-500">オフ</span>
+          </div>
+        </div>
+
+        <button
+          id="btn-toggle-dark-mode"
+          type="button"
+          role="switch"
+          aria-checked="false"
+          aria-label="ダークモードを切り替え"
+          class="tap-spring relative w-12 h-7 rounded-full bg-slate-200 dark:bg-mint-500 transition-colors duration-200 p-1 shrink-0"
+        >
+          <span
+            id="dark-mode-thumb"
+            class="block w-5 h-5 rounded-full bg-white shadow-sm transform transition-transform duration-200 translate-x-0"
+          ></span>
+        </button>
+      </div>
+
+      <!-- Gemini APIキー設定カード（外部公開・GitHub Pages利用時用） -->
+      <div class="p-5 rounded-3xl bg-white dark:bg-slate-900 shadow-[0_2px_12px_rgba(15,23,42,0.03)] space-y-3">
+        <label for="input-gemini-apikey" class="block text-sm font-extrabold text-slate-900 dark:text-white">Gemini APIキー</label>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+          手書きメモの写真読み取りに使用します。未入力でも動作する環境では空欄のままで問題ありません。
+        </p>
+
+        <div class="flex items-center gap-1.5">
+          <input
+            id="input-gemini-apikey"
+            type="password"
+            autocomplete="off"
+            placeholder="AIzaSy..."
+            class="flex-1 min-w-0 px-3.5 py-3 rounded-2xl bg-surface dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-950 dark:focus:ring-mint-500 transition-all"
+          />
+          <button
+            id="btn-toggle-apikey-vis"
+            type="button"
+            aria-label="APIキーを表示・非表示"
+            class="tap-spring w-11 h-11 rounded-2xl bg-surface dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0"
+          >
+            <i data-lucide="eye" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <button
+          id="btn-save-apikey"
+          type="button"
+          class="tap-spring w-full py-3.5 px-4 rounded-full bg-mint-500 hover:bg-mint-600 text-white font-extrabold text-xs shadow-mint-glow flex items-center justify-center gap-1.5"
+        >
+          <span>保存する</span>
+        </button>
+      </div>
+
+      <!-- アプリ強制更新カード -->
+      <div class="p-5 rounded-3xl bg-white dark:bg-slate-900 shadow-[0_2px_12px_rgba(15,23,42,0.03)] space-y-3">
+        <span class="block text-sm font-extrabold text-slate-900 dark:text-white">アプリ更新</span>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+          ホーム画面に追加したアプリで最新表示に切り替わらない場合、リストやリマインダーを消さずに再読み込みします。
+        </p>
+        <button
+          id="btn-force-reload"
+          type="button"
+          class="tap-spring w-full py-3 px-4 rounded-full bg-slate-950 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-200 text-white dark:text-slate-950 font-extrabold text-xs shadow-blue-glow flex items-center justify-center gap-1.5"
+        >
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>最新版に再読み込み</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 4. フローティング・リキッドグラス風ボトムフッター -->
+    <footer
+      id="bottom-footer"
+      class="absolute bottom-0 left-0 right-0 z-30 pointer-events-none px-5 pb-4"
+      style="padding-bottom: calc(1rem + var(--safe-bottom));"
+    >
+      <div class="w-full max-w-[420px] mx-auto flex items-center justify-between gap-3">
+        <!-- ナビゲーションピル -->
+        <nav
+          aria-label="メインナビゲーション"
+          class="liquid-glass-pill pointer-events-auto h-[58px] px-3 rounded-full flex items-center justify-around flex-1 max-w-[200px]"
+        >
+          <button
+            type="button"
+            data-nav="lists"
+            aria-label="リスト一覧"
+            class="footer-nav-btn is-active relative flex items-center justify-center w-14 h-11 rounded-full text-slate-950 dark:text-white transition-colors"
+          >
+            <i data-lucide="check-circle-2" class="w-[22px] h-[22px]"></i>
+            <span class="nav-dot absolute bottom-1 w-1.5 h-1.5 rounded-full bg-mint-500"></span>
+          </button>
+
+          <button
+            type="button"
+            data-nav="settings"
+            aria-label="設定"
+            class="footer-nav-btn relative flex items-center justify-center w-14 h-11 rounded-full text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+          >
+            <i data-lucide="settings" class="w-[22px] h-[22px]"></i>
+            <span class="nav-dot absolute bottom-1 w-1.5 h-1.5 rounded-full bg-mint-500"></span>
+          </button>
+        </nav>
+
+        <!-- 右下FABボタン：新しいリストを作成（リスト一覧画面のみ表示） -->
+        <button
+          id="btn-fab-create-list"
+          type="button"
+          aria-label="新しいリストを作成"
+          class="group pointer-events-auto w-[58px] h-[58px] rounded-full bg-mint-500 hover:bg-mint-600 text-white shadow-mint-glow border border-white/60 dark:border-slate-700 hover:scale-105 active:scale-90 transition-all duration-200 flex items-center justify-center shrink-0"
+        >
+          <i data-lucide="plus" class="w-6 h-6 stroke-[2.75] transition-transform duration-300 group-hover:rotate-90"></i>
+        </button>
+
+        <!-- 右下FABボタン：手書きメモ写真から追加（リスト詳細画面のみ表示） -->
+        <button
+          id="btn-fab-scan-memo"
+          type="button"
+          aria-label="手書きメモの写真から追加"
+          class="hidden group pointer-events-auto w-[58px] h-[58px] rounded-full bg-mint-500 hover:bg-mint-600 text-white shadow-mint-glow border border-white/60 dark:border-slate-700 hover:scale-105 active:scale-90 transition-all duration-200 flex items-center justify-center shrink-0"
+        >
+          <i data-lucide="camera" class="w-6 h-6 stroke-[2.3]"></i>
+        </button>
+      </div>
+    </footer>
+
+    <!-- 5. 新しいリスト作成ボトムシート -->
+    <div
+      id="create-list-sheet-backdrop"
+      class="bottom-sheet-backdrop hidden opacity-0 absolute inset-0 z-40 bg-slate-950/40 dark:bg-black/60 backdrop-blur-[2px] flex items-end justify-center"
+      aria-hidden="true"
+    >
+      <div
+        id="create-list-sheet-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-list-sheet-title"
+        class="bottom-sheet-panel translate-y-full w-full bg-white dark:bg-slate-900 rounded-t-[32px] px-6 pt-3 pb-7 shadow-[0_-16px_40px_rgba(15,23,42,0.16)] space-y-4"
+        style="padding-bottom: calc(1.5rem + var(--safe-bottom));"
+      >
+        <div class="w-10 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 mx-auto"></div>
+
+        <div class="flex items-center justify-between gap-2">
+          <h3 id="create-list-sheet-title" class="text-base font-extrabold text-slate-900 dark:text-white">新しいリストを作成</h3>
+          <button
+            id="btn-close-create-list-sheet"
+            type="button"
+            aria-label="閉じる"
+            class="tap-spring w-8 h-8 rounded-full bg-surface dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center"
+          >
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <form id="create-list-form" class="space-y-3.5">
+          <input
+            id="input-new-list-name"
+            type="text"
+            autocomplete="off"
+            placeholder="例: 買い物、仕事、旅行の持ち物"
+            class="w-full px-4 py-3.5 rounded-2xl bg-surface dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-950 dark:focus:ring-mint-500 text-sm font-bold text-slate-900 dark:text-white transition-all"
+          />
+          <div class="space-y-1.5">
+            <span class="block text-[11px] font-bold text-slate-400 dark:text-slate-500 px-1">色を選択</span>
+            <div id="create-list-color-grid" class="grid grid-cols-6 gap-2.5 py-0.5"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              id="btn-cancel-create-list-sheet"
+              type="button"
+              class="tap-spring py-3.5 px-4 rounded-full bg-surface dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-extrabold"
+            >
+              キャンセル
+            </button>
+            <button
+              type="submit"
+              class="tap-spring py-3.5 px-4 rounded-full bg-mint-500 hover:bg-mint-600 text-white text-xs sm:text-sm font-extrabold shadow-mint-glow"
+            >
+              作成する
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 6. 手書きメモ抽出結果確認用ボトムシート -->
+    <div
+      id="scan-sheet-backdrop"
+      class="bottom-sheet-backdrop hidden opacity-0 absolute inset-0 z-40 bg-slate-950/40 dark:bg-black/60 backdrop-blur-[2px] flex items-end justify-center"
+      aria-hidden="true"
+    >
+      <div
+        id="scan-sheet-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="scan-sheet-title"
+        class="bottom-sheet-panel translate-y-full w-full bg-white dark:bg-slate-900 rounded-t-[32px] px-6 pt-3 pb-7 shadow-[0_-16px_40px_rgba(15,23,42,0.16)] space-y-4"
+        style="padding-bottom: calc(1.5rem + var(--safe-bottom));"
+      >
+        <div class="w-10 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 mx-auto"></div>
+
+        <div class="flex items-center justify-between gap-2">
+          <h3 id="scan-sheet-title" class="text-base font-extrabold text-slate-900 dark:text-white">追加する項目を選択</h3>
+          <button
+            id="btn-close-scan-sheet"
+            type="button"
+            aria-label="閉じる"
+            class="tap-spring w-8 h-8 rounded-full bg-surface dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center"
+          >
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div id="scan-draft-list" class="max-h-[260px] overflow-y-auto space-y-2 pr-0.5"></div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button
+            id="btn-cancel-scan-sheet"
+            type="button"
+            class="tap-spring py-3.5 px-4 rounded-full bg-surface dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-extrabold"
+          >
+            キャンセル
+          </button>
+          <button
+            id="btn-confirm-scan-items"
+            type="button"
+            class="tap-spring py-3.5 px-4 rounded-full bg-mint-500 hover:bg-mint-600 text-white text-xs sm:text-sm font-extrabold shadow-mint-glow inline-flex items-center justify-center gap-1.5"
+          >
+            <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+            <span id="btn-confirm-scan-label">追加する</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // ==========================================
+    // 1. ストレージキー & 状態管理
+    // ==========================================
+    const STORAGE_KEY_LISTS = 'simple_reminder_lists_v2';
+    const STORAGE_KEY_LEGACY_ITEMS = 'simple_reminder_items_v1';
+    const STORAGE_KEY_INIT = 'simple_reminder_initialized_v2';
+    const STORAGE_KEY_API = 'simple_reminder_gemini_apikey_v1';
+    const STORAGE_KEY_DARK_MODE = 'simple_reminder_dark_mode_v1';
+
+    const LIST_COLORS = [
+      { id: 'slate', label: 'ブラック', bg: 'bg-slate-950 dark:bg-slate-200', checkDark: true, shadow: 'shadow-blue-glow' },
+      { id: 'mint', label: 'ミント', bg: 'bg-mint-500', shadow: 'shadow-mint-glow' },
+      { id: 'sky', label: 'スカイ', bg: 'bg-sky-500', shadow: 'shadow-[0_10px_24px_-4px_rgba(14,165,233,0.32)]' },
+      { id: 'indigo', label: 'インディゴ', bg: 'bg-indigo-500', shadow: 'shadow-[0_10px_24px_-4px_rgba(99,102,241,0.32)]' },
+      { id: 'amber', label: 'アンバー', bg: 'bg-amber-500', shadow: 'shadow-[0_10px_24px_-4px_rgba(245,158,11,0.32)]' },
+      { id: 'rose', label: 'ローズ', bg: 'bg-rose-500', shadow: 'shadow-[0_10px_24px_-4px_rgba(244,63,94,0.32)]' }
+    ];
+
+    function getListColorConfig(colorId) {
+      return LIST_COLORS.find(c => c.id === colorId) || LIST_COLORS[0];
+    }
+
+    const state = {
+      view: 'lists', // 'lists' | 'detail' | 'settings'
+      lists: [],
+      activeListId: '',
+      scanDrafts: [],
+      creatingListColor: 'slate',
+      darkMode: false
+    };
+
+    // ==========================================
+    // 2. ユーティリティ（HTMLエスケープ・PWAアイコン）
+    // ==========================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+
+    function generateAppIconDataUrl(size) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // 背景（ダークスレート）
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, size, size);
+
+      // 中央のチェックマーク
+      const scale = size / 180;
+      ctx.strokeStyle = '#27D166';
+      ctx.lineWidth = 18 * scale;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(52 * scale, 94 * scale);
+      ctx.lineTo(78 * scale, 120 * scale);
+      ctx.lineTo(130 * scale, 64 * scale);
+      ctx.stroke();
+
+      return canvas.toDataURL('image/png');
+    }
+
+    function setupAppIconAndManifest() {
+      try {
+        const icon180 = generateAppIconDataUrl(180);
+        const icon512 = generateAppIconDataUrl(512);
+
+        const touchIcon = document.getElementById('apple-touch-icon-link');
+        const favIcon = document.getElementById('favicon-link');
+        if (touchIcon) touchIcon.href = icon180;
+        if (favIcon) favIcon.href = icon180;
+
+        // GitHub Pages のサブパスでもホーム画面から確実に起動できる正規URLを使用
+        const pageUrl = window.location.href.split('?')[0].split('#')[0];
+        const scopeUrl = pageUrl.substring(0, pageUrl.lastIndexOf('/') + 1) || pageUrl;
+        const isDark = document.documentElement.classList.contains('dark');
+
+        const manifest = {
+          name: 'Reminder',
+          short_name: 'Reminder',
+          start_url: pageUrl,
+          scope: scopeUrl,
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: isDark ? '#060912' : '#F4F5F6',
+          theme_color: isDark ? '#060912' : '#F4F5F6',
+          icons: [
+            { src: icon180, sizes: '180x180', type: 'image/png', purpose: 'any maskable' },
+            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+
+        // iOS Safari / Android Chrome 両方でホーム画面追加時に有効な data URI で設定
+        const manifestDataUrl = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+        const manifestLink = document.getElementById('pwa-manifest-link');
+        if (manifestLink) manifestLink.href = manifestDataUrl;
+      } catch (_) {}
+    }
+
+    async function requestPersistentStorage() {
+      try {
+        if (navigator.storage && navigator.storage.persist) {
+          await navigator.storage.persist();
+        }
+      } catch (_) {}
+    }
+
+    // GitHub Pages 更新検知 & キャッシュクリア強制再読み込み
+    const initialScriptFingerprint = Array.from(document.scripts)
+      .map(s => s.textContent || '')
+      .join('')
+      .trim();
+
+    function extractScriptFingerprintFromHtml(htmlText) {
+      const matches = [];
+      const regex = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+      let m;
+      while ((m = regex.exec(htmlText)) !== null) {
+        matches.push(m[1] || '');
+      }
+      return matches.join('').trim();
+    }
+
+    async function checkForAppUpdate() {
+      try {
+        const checkUrl = `${window.location.pathname}?_update_chk=${Date.now()}`;
+        const res = await fetch(checkUrl, {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' }
+        });
+        if (!res.ok) return false;
+        const htmlText = await res.text();
+        const latestFingerprint = extractScriptFingerprintFromHtml(htmlText);
+        if (latestFingerprint && initialScriptFingerprint && latestFingerprint !== initialScriptFingerprint) {
+          const banner = document.getElementById('app-update-banner');
+          if (banner) {
+            banner.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+          }
+          return true;
+        }
+        return false;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function forceAppUpdate() {
+      const btn = document.getElementById('btn-force-reload');
+      const originalHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>最新版を確認中...</span>';
+        if (window.lucide) lucide.createIcons();
+      }
+
+      try {
+        const probeUrl = `${window.location.pathname}?_force=${Date.now()}`;
+        const res = await fetch(probeUrl, {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        // Service Worker / Cache Storage が存在する場合のみクリア（localStorage のリマインダーデータは保持）
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.unregister()));
+        }
+        if ('caches' in window) {
+          const keys = await window.caches.keys();
+          await Promise.all(keys.map(k => window.caches.delete(k)));
+        }
+
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('v', String(Date.now()));
+        window.location.replace(nextUrl.toString());
+      } catch (_) {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = originalHtml;
+          if (window.lucide) lucide.createIcons();
+        }
+        showNotice('settings-notice', '更新に失敗しました（通信環境を確認してください）', true);
+      }
+    }
+
+    function loadLists() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_LISTS);
+        const initialized = localStorage.getItem(STORAGE_KEY_INIT) === '1';
+
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            state.lists = parsed.filter(l => l && l.id && typeof l.name === 'string' && Array.isArray(l.items));
+          }
+        } else if (!initialized) {
+          let legacyItems = [];
+          try {
+            const legacyRaw = localStorage.getItem(STORAGE_KEY_LEGACY_ITEMS);
+            if (legacyRaw) {
+              const parsedLegacy = JSON.parse(legacyRaw);
+              if (Array.isArray(parsedLegacy)) {
+                legacyItems = parsedLegacy.filter(it => it && it.text);
+              }
+            }
+          } catch (_) {}
+
+          const now = Date.now();
+          state.lists = [
+            {
+              id: 'list_default_1',
+              name: '買い物',
+              color: 'mint',
+              items: legacyItems.length > 0 ? legacyItems : [
+                { id: 'item_init_1', text: '牛乳と卵を買って帰る', completed: false, createdAt: now },
+                { id: 'item_init_2', text: '右下のカメラボタンから手書きメモを取り込む', completed: false, createdAt: now + 1 }
+              ]
+            },
+            {
+              id: 'list_default_2',
+              name: 'やるべきこと',
+              color: 'slate',
+              items: []
+            }
+          ];
+          localStorage.setItem(STORAGE_KEY_INIT, '1');
+          saveLists();
+        }
+      } catch (_) {
+        state.lists = [];
+      }
+
+      if (!Array.isArray(state.lists) || state.lists.length === 0) {
+        state.lists = [
+          {
+            id: 'list_' + Date.now(),
+            name: 'マイリスト',
+            color: 'slate',
+            items: []
+          }
+        ];
+        saveLists();
+      }
+
+      if (!state.activeListId || !state.lists.some(l => l.id === state.activeListId)) {
+        state.activeListId = state.lists[0].id;
+      }
+    }
+
+    function saveLists() {
+      try {
+        localStorage.setItem(STORAGE_KEY_LISTS, JSON.stringify(state.lists));
+      } catch (_) {}
+    }
+
+    function getActiveList() {
+      return state.lists.find(l => l.id === state.activeListId) || state.lists[0];
+    }
+
+    function getSavedApiKey() {
+      try {
+        return (localStorage.getItem(STORAGE_KEY_API) || '').trim();
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function setSavedApiKey(key) {
+      try {
+        if (key) {
+          localStorage.setItem(STORAGE_KEY_API, key.trim());
+        } else {
+          localStorage.removeItem(STORAGE_KEY_API);
+        }
+      } catch (_) {}
+    }
+
+    function loadDarkMode() {
+      try {
+        state.darkMode = localStorage.getItem(STORAGE_KEY_DARK_MODE) === '1';
+      } catch (_) {
+        state.darkMode = false;
+      }
+      applyDarkMode(state.darkMode, false);
+    }
+
+    function applyDarkMode(isDark, persist = true) {
+      state.darkMode = Boolean(isDark);
+      document.documentElement.classList.toggle('dark', state.darkMode);
+
+      const themeMeta = document.getElementById('meta-theme-color');
+      if (themeMeta) {
+        themeMeta.setAttribute('content', state.darkMode ? '#060912' : '#F4F5F6');
+      }
+      const appleStatusMeta = document.getElementById('meta-apple-status-bar');
+      if (appleStatusMeta) {
+        appleStatusMeta.setAttribute('content', state.darkMode ? 'black-translucent' : 'default');
+      }
+
+      const toggleBtn = document.getElementById('btn-toggle-dark-mode');
+      const thumb = document.getElementById('dark-mode-thumb');
+      const statusText = document.getElementById('darkmode-status-text');
+      if (toggleBtn) {
+        toggleBtn.setAttribute('aria-checked', state.darkMode ? 'true' : 'false');
+      }
+      if (thumb) {
+        thumb.classList.toggle('translate-x-5', state.darkMode);
+        thumb.classList.toggle('translate-x-0', !state.darkMode);
+      }
+      if (statusText) {
+        statusText.textContent = state.darkMode ? 'オン' : 'オフ';
+      }
+
+      if (persist) {
+        try {
+          localStorage.setItem(STORAGE_KEY_DARK_MODE, state.darkMode ? '1' : '0');
+        } catch (_) {}
+        setupAppIconAndManifest();
+      }
+    }
+
+    // ==========================================
+    // 4. 通知トースト & 画面遷移
+    // ==========================================
+    function showNotice(boxId, message, isError = false) {
+      const box = document.getElementById(boxId);
+      if (!box) return;
+      box.className = `px-3.5 py-2.5 rounded-2xl text-xs font-bold shrink-0 animate-pop-in ${
+        isError
+          ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300'
+          : 'bg-mint-50 dark:bg-mint-950/60 text-mint-700 dark:text-mint-300'
+      }`;
+      box.textContent = message;
+      box.classList.remove('hidden');
+      clearTimeout(box._hideTimer);
+      box._hideTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 3600);
+    }
+
+    function showView(viewName) {
+      state.view = viewName;
+      const views = ['lists', 'detail', 'settings'];
+      views.forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        if (!el) return;
+        if (v === viewName) {
+          el.classList.remove('hidden');
+          el.classList.remove('animate-view-enter');
+          void el.offsetWidth;
+          el.classList.add('animate-view-enter');
+        } else {
+          el.classList.add('hidden');
+          el.classList.remove('animate-view-enter');
+        }
+      });
+
+      const activeNavTarget = viewName === 'detail' ? 'lists' : viewName;
+      document.querySelectorAll('.footer-nav-btn').forEach(btn => {
+        const isActive = btn.dataset.nav === activeNavTarget;
+        btn.classList.toggle('is-active', isActive);
+        btn.classList.toggle('text-slate-950', isActive);
+        btn.classList.toggle('dark:text-white', isActive);
+        btn.classList.toggle('text-slate-400', !isActive);
+        btn.classList.toggle('dark:text-slate-500', !isActive);
+      });
+
+      const fabCreateList = document.getElementById('btn-fab-create-list');
+      const fabScanMemo = document.getElementById('btn-fab-scan-memo');
+      if (fabCreateList) {
+        fabCreateList.classList.toggle('hidden', viewName !== 'lists');
+      }
+      if (fabScanMemo) {
+        fabScanMemo.classList.toggle('hidden', viewName !== 'detail');
+      }
+
+      if (viewName === 'lists') {
+        renderListsView();
+      } else if (viewName === 'detail') {
+        hideInlineAddRow();
+        renderDetailView();
+      } else if (viewName === 'settings') {
+        renderSettingsView();
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ==========================================
+    // 5. スワイプ削除ハンドラ
+    // ==========================================
+    function attachSwipeToDelete(wrapperEl, frontEl, bgEl, onDelete) {
+      let startX = 0;
+      let startY = 0;
+      let currentX = 0;
+      let pointerId = null;
+      let directionLocked = false;
+      let isHorizontalSwipe = false;
+
+      frontEl.addEventListener('pointerdown', e => {
+        if (e.target.closest('.btn-toggle-check, input')) return;
+        startX = e.clientX;
+        startY = e.clientY;
+        currentX = 0;
+        pointerId = e.pointerId;
+        directionLocked = false;
+        isHorizontalSwipe = false;
+      });
+
+      frontEl.addEventListener('pointermove', e => {
+        if (pointerId === null || e.pointerId !== pointerId) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+
+        if (!directionLocked) {
+          if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+            pointerId = null;
+            return;
+          }
+          if (Math.abs(dx) > 8 && Math.abs(dx) >= Math.abs(dy)) {
+            directionLocked = true;
+            isHorizontalSwipe = true;
+            frontEl.classList.add('is-swiping');
+            try {
+              frontEl.setPointerCapture(e.pointerId);
+            } catch (_) {}
+          } else {
+            return;
+          }
+        }
+
+        if (!isHorizontalSwipe) return;
+
+        if (dx < 0) {
+          currentX = Math.max(-140, dx);
+          frontEl.style.transform = `translateX(${currentX}px)`;
+          bgEl.style.opacity = String(Math.min(1, Math.abs(currentX) / 52));
+          frontEl.classList.toggle('is-delete-ready', currentX <= -64);
+        } else {
+          currentX = 0;
+          frontEl.style.transform = 'translateX(0px)';
+          bgEl.style.opacity = '0';
+          frontEl.classList.remove('is-delete-ready');
+        }
+      });
+
+      const finishSwipe = e => {
+        if (pointerId === null || (e && e.pointerId !== undefined && e.pointerId !== pointerId)) return;
+        const activePid = pointerId;
+        pointerId = null;
+
+        try {
+          if (frontEl.hasPointerCapture(activePid)) {
+            frontEl.releasePointerCapture(activePid);
+          }
+        } catch (_) {}
+
+        frontEl.classList.remove('is-swiping');
+
+        if (isHorizontalSwipe) {
+          frontEl.dataset.justSwiped = '1';
+          setTimeout(() => {
+            delete frontEl.dataset.justSwiped;
+          }, 120);
+        }
+
+        if (isHorizontalSwipe && currentX <= -64) {
+          frontEl.style.transform = 'translateX(-110%)';
+          frontEl.style.opacity = '0';
+          const h = wrapperEl.offsetHeight;
+          wrapperEl.style.maxHeight = `${h}px`;
+          wrapperEl.style.transition = 'max-height 0.2s ease 0.08s, margin 0.2s ease 0.08s, opacity 0.18s ease';
+          requestAnimationFrame(() => {
+            wrapperEl.style.maxHeight = '0px';
+            wrapperEl.style.marginTop = '0px';
+            wrapperEl.style.marginBottom = '0px';
+            wrapperEl.style.opacity = '0';
+          });
+          setTimeout(() => {
+            onDelete();
+          }, 260);
+        } else {
+          frontEl.style.transform = 'translateX(0px)';
+          frontEl.classList.remove('is-delete-ready');
+          bgEl.style.opacity = '0';
+        }
+      };
+
+      frontEl.addEventListener('pointerup', finishSwipe);
+      frontEl.addEventListener('pointercancel', finishSwipe);
+    }
+
+    // ==========================================
+    // 6. リスト一覧画面の描画
+    // ==========================================
+    function renderListsView(animate = true) {
+      const container = document.getElementById('lists-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      state.lists.forEach((list, idx) => {
+        const colorCfg = getListColorConfig(list.color);
+        const totalCount = list.items.length;
+        const completedCount = list.items.filter(it => it.completed).length;
+
+        const wrapper = document.createElement('div');
+        wrapper.className = `swipe-item-wrapper ${animate ? 'animate-stagger-item ' : ''}shadow-[0_2px_10px_rgba(15,23,42,0.03)]`;
+        if (animate) {
+          wrapper.style.animationDelay = `${Math.min(idx * 35, 280)}ms`;
+        }
+
+        const bg = document.createElement('div');
+        bg.className = 'swipe-item-bg';
+        bg.innerHTML = '<i data-lucide="trash-2" class="w-5 h-5 stroke-[2.2]"></i>';
+
+        const front = document.createElement('div');
+        front.className = 'swipe-item-front tap-spring cursor-pointer p-4 bg-white dark:bg-slate-900 hover:bg-slate-50/90 dark:hover:bg-slate-800/90 flex items-center justify-between gap-3';
+        front.innerHTML = `
+          <div class="flex items-center gap-3.5 min-w-0 flex-1">
+            <span class="w-1.5 h-6 rounded-full ${colorCfg.bg} shrink-0"></span>
+            <p class="list-name-label text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(list.name)}</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="list-count-label text-xs font-bold text-slate-400 dark:text-slate-500 tabular-nums">${completedCount}/${totalCount}</span>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 dark:text-slate-500"></i>
+          </div>
+        `;
+
+        front.addEventListener('click', () => {
+          if (front.dataset.justSwiped === '1') return;
+          state.activeListId = list.id;
+          showView('detail');
+        });
+
+        if (state.lists.length > 1) {
+          attachSwipeToDelete(wrapper, front, bg, () => {
+            state.lists = state.lists.filter(l => l.id !== list.id);
+            if (state.activeListId === list.id) {
+              state.activeListId = state.lists[0].id;
+            }
+            saveLists();
+            wrapper.remove();
+            if (state.lists.length <= 1) {
+              renderListsView(false);
+            }
+          });
+        }
+
+        wrapper.appendChild(bg);
+        wrapper.appendChild(front);
+        container.appendChild(wrapper);
+      });
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ==========================================
+    // 7. リスト詳細画面の描画 & インライン追加
+    // ==========================================
+    const CHECK_ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5 pointer-events-none"><path d="M20 6 9 17l-5-5"/></svg>';
+
+    function applyReminderCheckUI(checkBtn, textBtn, isCompleted, bounce = false) {
+      if (isCompleted) {
+        checkBtn.setAttribute('aria-label', '未完了に戻す');
+        checkBtn.className = `btn-toggle-check tap-spring w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors bg-mint-500 border-mint-500 text-white${bounce ? ' animate-check-bounce' : ''}`;
+        checkBtn.innerHTML = CHECK_ICON_SVG;
+        textBtn.className = 'item-text-btn flex-1 min-w-0 text-left text-xs sm:text-sm font-bold break-words transition-colors line-through text-slate-400 dark:text-slate-500';
+      } else {
+        checkBtn.setAttribute('aria-label', '完了にする');
+        checkBtn.className = `btn-toggle-check tap-spring w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-mint-500${bounce ? ' animate-check-bounce' : ''}`;
+        checkBtn.innerHTML = '';
+        textBtn.className = 'item-text-btn flex-1 min-w-0 text-left text-xs sm:text-sm font-bold break-words transition-colors text-slate-900 dark:text-white';
+      }
+    }
+
+    function buildReminderItemNode(list, item, animate = false, idx = 0) {
+      const wrapper = document.createElement('div');
+      wrapper.className = `swipe-item-wrapper ${animate ? 'animate-stagger-item ' : ''}shadow-[0_2px_10px_rgba(15,23,42,0.03)]`;
+      if (animate) {
+        wrapper.style.animationDelay = `${Math.min(idx * 25, 220)}ms`;
+      }
+
+      const bg = document.createElement('div');
+      bg.className = 'swipe-item-bg';
+      bg.innerHTML = '<i data-lucide="trash-2" class="w-5 h-5 stroke-[2.2]"></i>';
+
+      const front = document.createElement('div');
+      front.className = 'swipe-item-front p-3.5 bg-white dark:bg-slate-900 flex items-center gap-3';
+
+      const checkBtn = document.createElement('button');
+      checkBtn.type = 'button';
+
+      const textBtn = document.createElement('button');
+      textBtn.type = 'button';
+      textBtn.textContent = item.text;
+
+      const textInput = document.createElement('input');
+      textInput.type = 'text';
+      textInput.autocomplete = 'off';
+      textInput.setAttribute('aria-label', 'リマインダーを編集');
+      textInput.className = 'hidden flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-bold text-slate-900 dark:text-white border-b-2 border-slate-950 dark:border-mint-500 pb-0.5 focus:outline-none';
+
+      applyReminderCheckUI(checkBtn, textBtn, item.completed, false);
+
+      const startInlineEdit = () => {
+        textBtn.classList.add('hidden');
+        textInput.value = item.text;
+        textInput.classList.remove('hidden');
+        requestAnimationFrame(() => {
+          textInput.focus();
+          textInput.select();
+        });
+      };
+
+      const commitInlineEdit = () => {
+        if (textInput.classList.contains('hidden')) return;
+        const newText = textInput.value.trim();
+        if (newText) {
+          item.text = newText;
+          saveLists();
+        }
+        textBtn.textContent = item.text;
+        textInput.classList.add('hidden');
+        textBtn.classList.remove('hidden');
+      };
+
+      const cancelInlineEdit = () => {
+        if (textInput.classList.contains('hidden')) return;
+        textInput.classList.add('hidden');
+        textBtn.classList.remove('hidden');
+      };
+
+      checkBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        item.completed = !item.completed;
+        saveLists();
+        applyReminderCheckUI(checkBtn, textBtn, item.completed, true);
+      });
+
+      textBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (front.dataset.justSwiped === '1') return;
+        startInlineEdit();
+      });
+
+      textInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault();
+          commitInlineEdit();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          cancelInlineEdit();
+        }
+      });
+
+      textInput.addEventListener('blur', () => {
+        commitInlineEdit();
+      });
+
+      attachSwipeToDelete(wrapper, front, bg, () => {
+        list.items = list.items.filter(it => it.id !== item.id);
+        saveLists();
+        wrapper.remove();
+      });
+
+      front.appendChild(checkBtn);
+      front.appendChild(textBtn);
+      front.appendChild(textInput);
+      wrapper.appendChild(bg);
+      wrapper.appendChild(front);
+      return wrapper;
+    }
+
+    function renderDetailView(animate = true) {
+      const list = getActiveList();
+      if (!list) return;
+
+      const colorCfg = getListColorConfig(list.color);
+      const badgeEl = document.getElementById('detail-list-badge');
+      const titleEl = document.getElementById('detail-list-title');
+      const titleInputEl = document.getElementById('input-inline-list-title');
+      if (badgeEl) {
+        badgeEl.className = `w-1.5 h-5 rounded-full ${colorCfg.bg} shrink-0 transition-colors`;
+      }
+      if (titleEl) {
+        titleEl.textContent = list.name;
+        titleEl.classList.remove('hidden');
+      }
+      if (titleInputEl) {
+        titleInputEl.classList.add('hidden');
+        titleInputEl.value = list.name;
+      }
+
+      const container = document.getElementById('reminder-list-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      list.items.forEach((item, idx) => {
+        container.appendChild(buildReminderItemNode(list, item, animate, idx));
+      });
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function startInlineListTitleEdit() {
+      const list = getActiveList();
+      const titleEl = document.getElementById('detail-list-title');
+      const inputEl = document.getElementById('input-inline-list-title');
+      if (!list || !titleEl || !inputEl) return;
+
+      titleEl.classList.add('hidden');
+      inputEl.value = list.name;
+      inputEl.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        inputEl.focus();
+        inputEl.select();
+      });
+    }
+
+    function commitInlineListTitleEdit() {
+      const titleEl = document.getElementById('detail-list-title');
+      const inputEl = document.getElementById('input-inline-list-title');
+      if (!titleEl || !inputEl || inputEl.classList.contains('hidden')) return;
+
+      const list = getActiveList();
+      const newName = inputEl.value.trim();
+      if (list && newName) {
+        list.name = newName;
+        saveLists();
+      }
+      titleEl.textContent = list ? list.name : '';
+      inputEl.classList.add('hidden');
+      titleEl.classList.remove('hidden');
+    }
+
+    function cancelInlineListTitleEdit() {
+      const titleEl = document.getElementById('detail-list-title');
+      const inputEl = document.getElementById('input-inline-list-title');
+      if (!titleEl || !inputEl) return;
+      inputEl.classList.add('hidden');
+      titleEl.classList.remove('hidden');
+    }
+
+    function showInlineAddRow() {
+      const row = document.getElementById('inline-add-row');
+      const input = document.getElementById('input-inline-reminder');
+      if (!row || !input) return;
+      row.classList.remove('hidden');
+      input.value = '';
+      requestAnimationFrame(() => {
+        input.focus();
+      });
+    }
+
+    function hideInlineAddRow() {
+      const row = document.getElementById('inline-add-row');
+      const input = document.getElementById('input-inline-reminder');
+      if (row) row.classList.add('hidden');
+      if (input) input.value = '';
+    }
+
+    function commitInlineReminder() {
+      const input = document.getElementById('input-inline-reminder');
+      const row = document.getElementById('inline-add-row');
+      if (!input || !row || row.classList.contains('hidden')) return;
+
+      const text = input.value.trim();
+      hideInlineAddRow();
+
+      if (!text) return;
+      const list = getActiveList();
+      if (!list) return;
+
+      const newItem = {
+        id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        text,
+        completed: false,
+        createdAt: Date.now()
+      };
+      list.items.push(newItem);
+      saveLists();
+
+      const container = document.getElementById('reminder-list-container');
+      if (container) {
+        const node = buildReminderItemNode(list, newItem, false, 0);
+        node.classList.add('animate-pop-in');
+        container.appendChild(node);
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+
+    // ==========================================
+    // 8. ボトムシート開閉 & カラー選択UI
+    // ==========================================
+    function openSheet(backdropId, panelId) {
+      const backdrop = document.getElementById(backdropId);
+      const panel = document.getElementById(panelId);
+      if (!backdrop || !panel) return;
+      backdrop.classList.remove('hidden');
+      backdrop.setAttribute('aria-hidden', 'false');
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        panel.classList.remove('translate-y-full');
+      });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeSheet(backdropId, panelId) {
+      const backdrop = document.getElementById(backdropId);
+      const panel = document.getElementById(panelId);
+      if (!backdrop || !panel) return;
+      backdrop.classList.add('opacity-0');
+      panel.classList.add('translate-y-full');
+      backdrop.setAttribute('aria-hidden', 'true');
+      setTimeout(() => {
+        backdrop.classList.add('hidden');
+      }, 260);
+    }
+
+    function renderColorGrid(containerId, selectedColorId, onSelect) {
+      const grid = document.getElementById(containerId);
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      LIST_COLORS.forEach(c => {
+        const isSelected = c.id === selectedColorId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('aria-label', c.label);
+        btn.className = `tap-spring h-10 rounded-2xl ${c.bg} flex items-center justify-center transition-all ${
+          isSelected ? 'ring-2 ring-offset-2 ring-slate-950 dark:ring-white dark:ring-offset-slate-900 scale-105' : 'opacity-75 hover:opacity-100'
+        }`;
+        if (isSelected) {
+          btn.innerHTML = `<i data-lucide="check" class="w-4 h-4 stroke-[3] ${c.checkDark ? 'text-white dark:text-slate-950' : 'text-white'}"></i>`;
+        }
+        btn.addEventListener('click', () => {
+          onSelect(c.id);
+          renderColorGrid(containerId, c.id, onSelect);
+          if (window.lucide) lucide.createIcons();
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    function openCreateListSheet() {
+      state.creatingListColor = 'slate';
+      const input = document.getElementById('input-new-list-name');
+      if (input) input.value = '';
+      renderColorGrid('create-list-color-grid', state.creatingListColor, colorId => {
+        state.creatingListColor = colorId;
+      });
+      openSheet('create-list-sheet-backdrop', 'create-list-sheet-panel');
+      if (input) {
+        setTimeout(() => input.focus(), 180);
+      }
+    }
+
+    // ==========================================
+    // 9. 手書きメモ画像読み取り（Gemini Vision）
+    // ==========================================
+    function resizeImageToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 1280;
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+            resolve(dataUrl.split(',')[1]);
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function extractItemsFromHandwrittenImage(file) {
+      const loadingCard = document.getElementById('detail-loading-card');
+      if (loadingCard) loadingCard.classList.remove('hidden');
+
+      try {
+        const base64Data = await resizeImageToBase64(file);
+        const userKey = getSavedApiKey();
+        const apiKey = userKey || '';
+
+        const modelsToTry = userKey
+          ? ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-3-flash-preview']
+          : ['gemini-3-flash-preview', 'gemini-2.5-flash'];
+
+        const promptText = 'この手書きメモまたは箇条書きの画像に書かれている各項目・タスク・買い物リストの要素を読み取り、1項目ずつの文字列のJSON配列のみで返してください。フォーマット: ["牛乳を買う","メールを返信する"]。箇条書きの記号（・や-や数字）は除き、説明文やコードブロック記号は一切含めないでください。';
+
+        const payload = {
+          contents: [{
+            parts: [
+              { text: promptText },
+              { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
+            ]
+          }]
+        };
+
+        let responseJson = null;
+        let lastErrMsg = '';
+
+        for (const modelName of modelsToTry) {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent${apiKey ? `?key=${encodeURIComponent(apiKey)}` : ''}`;
+          const headers = { 'Content-Type': 'application/json' };
+          if (apiKey) headers['x-goog-api-key'] = apiKey;
+
+          const res = await fetch(url, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload)
+          });
+
+          if (res.ok) {
+            responseJson = await res.json();
+            break;
+          } else {
+            const errBody = await res.json().catch(() => ({}));
+            lastErrMsg = errBody?.error?.message || `HTTP ${res.status}`;
+          }
+        }
+
+        if (!responseJson) {
+          throw new Error(lastErrMsg || '画像の読み取りに失敗しました');
+        }
+
+        const rawText = responseJson?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+        const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+        const startIdx = cleaned.indexOf('[');
+        const endIdx = cleaned.lastIndexOf(']');
+        const jsonStr = (startIdx >= 0 && endIdx > startIdx) ? cleaned.slice(startIdx, endIdx + 1) : '[]';
+        const parsed = JSON.parse(jsonStr);
+
+        if (!Array.isArray(parsed) || parsed.length === 0) {
+          showNotice('detail-notice', 'メモから項目が見つかりませんでした', true);
+          return;
+        }
+
+        state.scanDrafts = parsed
+          .map(v => String(v || '').trim())
+          .filter(Boolean)
+          .map(text => ({ checked: true, text }));
+
+        if (state.scanDrafts.length === 0) {
+          showNotice('detail-notice', 'メモから項目が見つかりませんでした', true);
+          return;
+        }
+
+        renderScanDraftList();
+        openSheet('scan-sheet-backdrop', 'scan-sheet-panel');
+      } catch (err) {
+        showNotice('detail-notice', `読み取りエラー: ${err.message}`, true);
+      } finally {
+        if (loadingCard) loadingCard.classList.add('hidden');
+      }
+    }
+
+    function renderScanDraftList() {
+      const listEl = document.getElementById('scan-draft-list');
+      if (!listEl) return;
+      listEl.innerHTML = '';
+
+      state.scanDrafts.forEach((draft, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2.5 p-2.5 rounded-2xl bg-surface dark:bg-slate-800';
+        row.innerHTML = `
+          <input type="checkbox" ${draft.checked ? 'checked' : ''} class="scan-chk w-4 h-4 accent-mint-500 shrink-0" />
+          <input type="text" value="${escapeAttr(draft.text)}" class="scan-txt flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-mint-500" />
+        `;
+        row.querySelector('.scan-chk').addEventListener('change', e => {
+          state.scanDrafts[idx].checked = e.target.checked;
+        });
+        row.querySelector('.scan-txt').addEventListener('input', e => {
+          state.scanDrafts[idx].text = e.target.value;
+        });
+        listEl.appendChild(row);
+      });
+    }
+
+    // ==========================================
+    // 10. 設定画面の描画 & イベント登録
+    // ==========================================
+    async function testGeminiApiConnection(apiKey) {
+      const modelsToTry = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-3-flash-preview'];
+      let lastErrMsg = '';
+
+      for (const modelName of modelsToTry) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: 'Reply with OK' }] }],
+              generationConfig: { maxOutputTokens: 5 }
+            })
+          });
+
+          if (res.ok) {
+            return { ok: true, model: modelName };
+          } else {
+            const errBody = await res.json().catch(() => ({}));
+            lastErrMsg = errBody?.error?.message || `HTTP ${res.status}`;
+          }
+        } catch (err) {
+          lastErrMsg = err.message || '通信エラー';
+        }
+      }
+
+      return { ok: false, error: lastErrMsg || '接続に失敗しました' };
+    }
+
+    function renderSettingsView() {
+      const apiInput = document.getElementById('input-gemini-apikey');
+      const badge = document.getElementById('apikey-status-badge');
+      const savedKey = getSavedApiKey();
+
+      if (apiInput) apiInput.value = savedKey;
+      if (badge) {
+        if (savedKey) {
+          badge.textContent = '設定済み';
+          badge.className = 'px-2.5 py-1 rounded-full bg-mint-50 dark:bg-mint-950/60 text-mint-600 dark:text-mint-400 text-xs font-extrabold shadow-2xs';
+        } else {
+          badge.textContent = '未設定';
+          badge.className = 'px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold shadow-2xs';
+        }
+      }
+      applyDarkMode(state.darkMode, false);
+    }
+
+    function bindEvents() {
+      // フッターナビゲーション
+      document.querySelectorAll('.footer-nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.nav;
+          if (!target) return;
+          if (state.view === 'detail') {
+            if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+              document.activeElement.blur();
+            }
+            commitInlineListTitleEdit();
+            commitInlineReminder();
+          }
+          showView(target);
+        });
+      });
+
+      // リスト一覧画面 FAB（新しいリストを作成）
+      document.getElementById('btn-fab-create-list').addEventListener('click', () => {
+        openCreateListSheet();
+      });
+
+      // リスト詳細画面：戻る・リスト名インライン編集
+      document.getElementById('btn-back-to-lists').addEventListener('click', () => {
+        if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+          document.activeElement.blur();
+        }
+        commitInlineListTitleEdit();
+        commitInlineReminder();
+        showView('lists');
+      });
+
+      const detailTitleEl = document.getElementById('detail-list-title');
+      const inlineTitleInputEl = document.getElementById('input-inline-list-title');
+
+      detailTitleEl.addEventListener('click', () => {
+        startInlineListTitleEdit();
+      });
+      detailTitleEl.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          startInlineListTitleEdit();
+        }
+      });
+
+      inlineTitleInputEl.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault();
+          commitInlineListTitleEdit();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          cancelInlineListTitleEdit();
+        }
+      });
+      inlineTitleInputEl.addEventListener('blur', () => {
+        commitInlineListTitleEdit();
+      });
+
+      // リスト詳細画面：空いている場所タップでインライン追加
+      const emptyTapZone = document.getElementById('empty-space-tap-zone');
+      const inlineInput = document.getElementById('input-inline-reminder');
+
+      emptyTapZone.addEventListener('click', () => {
+        const inlineRow = document.getElementById('inline-add-row');
+        if (inlineRow && !inlineRow.classList.contains('hidden')) {
+          commitInlineReminder();
+        } else {
+          showInlineAddRow();
+        }
+      });
+
+      inlineInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault();
+          commitInlineReminder();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          hideInlineAddRow();
+        }
+      });
+
+      inlineInput.addEventListener('blur', () => {
+        setTimeout(() => {
+          commitInlineReminder();
+        }, 80);
+      });
+
+      // リスト詳細画面 FAB（手書きメモ撮影・選択）
+      const memoInput = document.getElementById('memo-image-input');
+      document.getElementById('btn-fab-scan-memo').addEventListener('click', () => {
+        memoInput.value = '';
+        memoInput.click();
+      });
+      memoInput.addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (file) {
+          extractItemsFromHandwrittenImage(file);
+        }
+      });
+
+      // 新しいリスト作成ボトムシート
+      document.getElementById('btn-close-create-list-sheet').addEventListener('click', () => {
+        closeSheet('create-list-sheet-backdrop', 'create-list-sheet-panel');
+      });
+      document.getElementById('btn-cancel-create-list-sheet').addEventListener('click', () => {
+        closeSheet('create-list-sheet-backdrop', 'create-list-sheet-panel');
+      });
+      document.getElementById('create-list-sheet-backdrop').addEventListener('click', e => {
+        if (e.target.id === 'create-list-sheet-backdrop') {
+          closeSheet('create-list-sheet-backdrop', 'create-list-sheet-panel');
+        }
+      });
+      document.getElementById('create-list-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const input = document.getElementById('input-new-list-name');
+        const name = input ? input.value.trim() : '';
+        if (!name) return;
+
+        const newList = {
+          id: 'list_' + Date.now(),
+          name,
+          color: state.creatingListColor || 'slate',
+          items: []
+        };
+        state.lists.push(newList);
+        state.activeListId = newList.id;
+        saveLists();
+        closeSheet('create-list-sheet-backdrop', 'create-list-sheet-panel');
+        renderListsView();
+      });
+
+      // 手書きメモ抽出結果確認ボトムシート
+      document.getElementById('btn-close-scan-sheet').addEventListener('click', () => {
+        closeSheet('scan-sheet-backdrop', 'scan-sheet-panel');
+      });
+      document.getElementById('btn-cancel-scan-sheet').addEventListener('click', () => {
+        closeSheet('scan-sheet-backdrop', 'scan-sheet-panel');
+      });
+      document.getElementById('scan-sheet-backdrop').addEventListener('click', e => {
+        if (e.target.id === 'scan-sheet-backdrop') {
+          closeSheet('scan-sheet-backdrop', 'scan-sheet-panel');
+        }
+      });
+      document.getElementById('btn-confirm-scan-items').addEventListener('click', () => {
+        const list = getActiveList();
+        if (!list) return;
+        const selected = state.scanDrafts.filter(d => d.checked && d.text.trim());
+        if (selected.length === 0) {
+          closeSheet('scan-sheet-backdrop', 'scan-sheet-panel');
+          return;
+        }
+        const now = Date.now();
+        selected.forEach((d, i) => {
+          list.items.push({
+            id: 'item_' + now + '_' + i + '_' + Math.random().toString(36).slice(2, 5),
+            text: d.text.trim(),
+            completed: false,
+            createdAt: now + i
+          });
+        });
+        saveLists();
+        state.scanDrafts = [];
+        closeSheet('scan-sheet-backdrop', 'scan-sheet-panel');
+        renderDetailView();
+        showNotice('detail-notice', `${selected.length}件を追加しました！`);
+      });
+
+      // 設定画面：ダークモード切り替え
+      document.getElementById('btn-toggle-dark-mode').addEventListener('click', () => {
+        applyDarkMode(!state.darkMode, true);
+      });
+
+      // 設定画面：Gemini APIキー表示切替＆保存
+      document.getElementById('btn-toggle-apikey-vis').addEventListener('click', () => {
+        const inp = document.getElementById('input-gemini-apikey');
+        if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+      });
+      document.getElementById('btn-save-apikey').addEventListener('click', async () => {
+        const inp = document.getElementById('input-gemini-apikey');
+        const badge = document.getElementById('apikey-status-badge');
+        const key = inp ? inp.value.trim() : '';
+        setSavedApiKey(key);
+
+        if (!key) {
+          renderSettingsView();
+          showNotice('settings-notice', 'APIキーを削除しました');
+          return;
+        }
+
+        if (badge) {
+          badge.textContent = '確認中...';
+          badge.className = 'px-2.5 py-1 rounded-full bg-surface dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold shadow-2xs';
+        }
+
+        const testRes = await testGeminiApiConnection(key);
+        if (testRes.ok) {
+          if (badge) {
+            badge.textContent = '接続OK';
+            badge.className = 'px-2.5 py-1 rounded-full bg-mint-50 dark:bg-mint-950/60 text-mint-600 dark:text-mint-400 text-xs font-extrabold shadow-2xs';
+          }
+          showNotice('settings-notice', 'APIキーを保存しました（接続確認OK）！');
+        } else {
+          if (badge) {
+            badge.textContent = 'エラー';
+            badge.className = 'px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 text-xs font-extrabold shadow-2xs';
+          }
+          showNotice('settings-notice', `保存しましたが接続エラー: ${testRes.error}`, true);
+        }
+      });
+
+      // 設定画面：強制再読み込み & 新バージョン更新バナー
+      document.getElementById('btn-force-reload').addEventListener('click', () => {
+        forceAppUpdate();
+      });
+      document.getElementById('btn-banner-force-update').addEventListener('click', () => {
+        forceAppUpdate();
+      });
+      document.getElementById('btn-banner-dismiss-update').addEventListener('click', () => {
+        const banner = document.getElementById('app-update-banner');
+        if (banner) banner.classList.add('hidden');
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          checkForAppUpdate();
+        }
+      });
+    }
+
+    function init() {
+      loadDarkMode();
+      setupAppIconAndManifest();
+      requestPersistentStorage();
+      loadLists();
+      bindEvents();
+      showView('lists');
+      checkForAppUpdate();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
